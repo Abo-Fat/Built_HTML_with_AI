@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Brick Builder</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            user-select: none;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 16px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            pointer-events: auto;
+            margin: 20px;
+            transition: transform 0.2s ease;
+        }
+
+        /* Top Toolbar */
+        .top-bar {
+            align-self: center;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #333;
+            margin-right: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn {
+            border: none;
+            background: #e2e8f0;
+            color: #475569;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+        }
+
+        .btn:hover {
+            background: #cbd5e1;
+            transform: translateY(-1px);
+        }
+
+        .btn.primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn.primary:hover {
+            background: #2563eb;
+        }
+
+        .btn.danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn.danger:hover {
+            background: #dc2626;
+        }
+
+        /* Bottom Palette */
+        .bottom-bar {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            font-weight: 700;
+        }
+
+        /* Color Swatches */
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+        }
+
+        .swatch {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.1s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .swatch:hover {
+            transform: scale(1.1);
+        }
+
+        .swatch.active {
+            border-color: #333;
+            transform: scale(1.15);
+        }
+
+        /* Brick Types */
+        .brick-grid {
+            display: flex;
+            gap: 8px;
+        }
+
+        .brick-btn {
+            width: 48px;
+            height: 48px;
+            background: #f1f5f9;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+
+        .brick-btn.active {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+        
+        /* Height Toggle */
+        .toggle-group {
+            display: flex;
+            background: #e2e8f0;
+            border-radius: 6px;
+            padding: 4px;
+            gap: 4px;
+        }
+        
+        .toggle-btn {
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            color: #64748b;
+        }
+        
+        .toggle-btn.active {
+            background: white;
+            color: #3b82f6;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        /* Controls Help */
+        .controls-help {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            font-size: 0.8rem;
+            color: #64748b;
+            text-align: right;
+            pointer-events: none; /* Let clicks pass through */
+        }
+        
+        .key {
+            background: #e2e8f0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #334155;
+            font-weight: 600;
+            font-size: 0.7rem;
+            border-bottom: 2px solid #cbd5e1;
+        }
+
+        /* Modal */
+        #modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+        }
+        #modal.show { display: flex; }
+        .modal-content {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            text-align: center;
+            max-width: 300px;
+        }
+    </style>
+    <!-- Three.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <div class="panel top-bar">
+            <h1>🧱 BrickBuilder</h1>
+            <button class="btn" onclick="app.saveScene()">Save</button>
+            <button class="btn" onclick="app.loadScene()">Load</button>
+            <div style="flex-grow:1"></div>
+            <button class="btn danger" onclick="app.clearScene()">Clear All</button>
+        </div>
+
+        <div class="controls-help">
+            <p><span class="key">Space</span> or Click to <b>Place</b></p>
+            <p><span class="key">Shift</span> + Click to <b>Delete</b></p>
+            <p><span class="key">R</span> to <b>Rotate</b></p>
+            <p>Right Click to <b>Pan</b></p>
+        </div>
+
+        <div class="panel bottom-bar">
+            <div class="control-group">
+                <div class="label">Color</div>
+                <div class="color-grid" id="color-palette"></div>
+            </div>
+            
+            <div class="control-group">
+                <div class="label">Type</div>
+                <div class="toggle-group">
+                    <button class="toggle-btn active" onclick="app.setHeightType('brick', this)">Brick</button>
+                    <button class="toggle-btn" onclick="app.setHeightType('plate', this)">Plate</button>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <div class="label">Brick Size</div>
+                <div class="brick-grid" id="brick-palette"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal">
+        <div class="modal-content">
+            <h3 id="modal-title">Message</h3>
+            <p id="modal-msg">Content</p>
+            <button class="btn primary" onclick="document.getElementById('modal').classList.remove('show')">OK</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Application Logic
+         */
+        class LegoApp {
+            constructor() {
+                this.container = document.getElementById('canvas-container');
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.raycaster = null;
+                this.mouse = new THREE.Vector2();
+                this.controls = null;
+                
+                // State
+                this.objects = []; // Interactable objects (floor + bricks)
+                this.bricks = []; // Only bricks (for saving)
+                this.isShiftDown = false;
+                this.ghostBrick = null;
+                this.canPlace = false; // Collision flag
+                
+                // Configuration
+                this.gridSize = 40;
+                this.unitSize = 10; // 1 stud = 10 units
+                this.plateHeight = 4;
+                this.brickHeight = 12; 
+                
+                // Current Selection
+                this.currentColor = 0xC91A09; // Red
+                this.currentSize = { w: 2, d: 4 }; // Studs
+                this.currentHeight = 12; // Default to Brick
+                this.rotationAngle = 0; // 0 or 90 degrees (in radians)
+
+                // Standard LEGO Colors
+                this.colors = [
+                    0xC91A09, // Red
+                    0x0055BF, // Blue
+                    0xF2CD37, // Yellow
+                    0x237841, // Green
+                    0xFFFFFF, // White
+                    0x1B2A34, // Black
+                    0x9BA19D, // Light Grey
+                    0x6D6E5C, // Dark Grey
+                    0xFE8A18, // Orange
+                    0x923978, // Magenta
+                ];
+
+                // Brick Definitions (Width x Depth in studs)
+                this.brickTypes = [
+                    { w: 1, d: 1, name: "1x1" },
+                    { w: 1, d: 2, name: "1x2" },
+                    { w: 1, d: 4, name: "1x4" },
+                    { w: 2, d: 2, name: "2x2" },
+                    { w: 2, d: 3, name: "2x3" },
+                    { w: 2, d: 4, name: "2x4" },
+                ];
+
+                this.init();
+                this.setupUI();
+                this.animate();
+            }
+
+            init() {
+                // Scene
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0xf0f4f8);
+                this.scene.fog = new THREE.Fog(0xf0f4f8, 200, 1000);
+
+                // Camera
+                this.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 10000);
+                this.camera.position.set(150, 200, 250);
+                this.camera.lookAt(0, 0, 0);
+
+                // Renderer
+                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.renderer.setPixelRatio(window.devicePixelRatio);
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.container.appendChild(this.renderer.domElement);
+
+                // Controls
+                this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.dampingFactor = 0.05;
+                this.controls.maxPolarAngle = Math.PI / 2 - 0.05; // Prevent going under floor
+
+                // Lighting
+                const ambientLight = new THREE.AmbientLight(0x606060);
+                this.scene.add(ambientLight);
+
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(200, 400, 100);
+                directionalLight.castShadow = true;
+                directionalLight.shadow.mapSize.width = 2048;
+                directionalLight.shadow.mapSize.height = 2048;
+                directionalLight.shadow.camera.near = 0.5;
+                directionalLight.shadow.camera.far = 1000;
+                directionalLight.shadow.camera.left = -500;
+                directionalLight.shadow.camera.right = 500;
+                directionalLight.shadow.camera.top = 500;
+                directionalLight.shadow.camera.bottom = -500;
+                this.scene.add(directionalLight);
+
+                // Helper Light
+                const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.5);
+                hemiLight.position.set(0, 200, 0);
+                this.scene.add(hemiLight);
+
+                // Floor / Grid
+                const gridHelper = new THREE.GridHelper(1000, 100, 0x888888, 0xdddddd);
+                this.scene.add(gridHelper);
+
+                const geometry = new THREE.PlaneGeometry(1000, 1000);
+                geometry.rotateX(-Math.PI / 2);
+                const material = new THREE.MeshBasicMaterial({ visible: false }); // Invisible plane for raycasting
+                this.plane = new THREE.Mesh(geometry, material);
+                this.scene.add(this.plane);
+                this.objects.push(this.plane);
+
+                // Raycaster
+                this.raycaster = new THREE.Raycaster();
+
+                // Event Listeners
+                document.addEventListener('mousemove', this.onMouseMove.bind(this), false);
+                document.addEventListener('mousedown', this.onMouseDown.bind(this), false);
+                document.addEventListener('keydown', this.onKeyDown.bind(this), false);
+                document.addEventListener('keyup', this.onKeyUp.bind(this), false);
+                window.addEventListener('resize', this.onWindowResize.bind(this), false);
+
+                // Initialize Ghost
+                this.updateGhostBrick();
+            }
+
+            setupUI() {
+                // Render Color Palette
+                const colorContainer = document.getElementById('color-palette');
+                this.colors.forEach((color, index) => {
+                    const div = document.createElement('div');
+                    div.className = `swatch ${index === 0 ? 'active' : ''}`;
+                    div.style.backgroundColor = '#' + color.toString(16).padStart(6, '0');
+                    div.onclick = () => {
+                        this.currentColor = color;
+                        this.updateGhostBrick();
+                        // Update UI classes
+                        document.querySelectorAll('.swatch').forEach(el => el.classList.remove('active'));
+                        div.classList.add('active');
+                    };
+                    colorContainer.appendChild(div);
+                });
+
+                // Render Brick Palette
+                const brickContainer = document.getElementById('brick-palette');
+                this.brickTypes.forEach((type, index) => {
+                    const btn = document.createElement('div');
+                    btn.className = `brick-btn ${index === 5 ? 'active' : ''}`; // Default to 2x4
+                    // Simple SVG icon for brick
+                    const ratio = type.w / type.d;
+                    const w = ratio <= 1 ? 20 : 20 * ratio;
+                    const h = ratio <= 1 ? 20 / ratio : 20;
+                    
+                    btn.innerHTML = `
+                        <div style="width:${type.w*8}px; height:${type.d*8}px; background:#cbd5e1; border:1px solid #94a3b8;"></div>
+                        <span style="font-size:0.6rem; margin-top:4px; color:#64748b">${type.name}</span>
+                    `;
+                    
+                    btn.onclick = () => {
+                        this.currentSize = { w: type.w, d: type.d };
+                        this.updateGhostBrick();
+                        document.querySelectorAll('.brick-btn').forEach(el => el.classList.remove('active'));
+                        btn.classList.add('active');
+                    };
+                    brickContainer.appendChild(btn);
+                });
+            }
+            
+            setHeightType(type, btn) {
+                this.currentHeight = (type === 'brick') ? this.brickHeight : this.plateHeight;
+                this.updateGhostBrick();
+                // Update active class
+                document.querySelectorAll('.toggle-btn').forEach(el => el.classList.remove('active'));
+                btn.classList.add('active');
+            }
+
+            /**
+             * Creates a Lego Brick Mesh
+             */
+            createBrickMesh(widthStuds, depthStuds, height, color, isGhost = false) {
+                const width = widthStuds * this.unitSize;
+                const depth = depthStuds * this.unitSize;
+
+                const group = new THREE.Group();
+                // Store metadata for stacking
+                group.userData = { w: widthStuds, d: depthStuds, h: height };
+
+                // Main Block
+                const geometry = new THREE.BoxGeometry(width - 0.5, height, depth - 0.5);
+                const material = new THREE.MeshStandardMaterial({ 
+                    color: color, 
+                    roughness: 0.4,
+                    transparent: isGhost,
+                    opacity: isGhost ? 0.5 : 1.0
+                });
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.castShadow = !isGhost;
+                mesh.receiveShadow = !isGhost;
+                mesh.position.y = height / 2; // Center mesh vertically relative to group origin (bottom)
+                group.add(mesh);
+
+                // Edges (aesthetic)
+                if (!isGhost) {
+                    const edges = new THREE.EdgesGeometry(geometry);
+                    const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x000000, opacity: 0.2, transparent: true }));
+                    mesh.add(line);
+                }
+
+                // Studs
+                const studGeo = new THREE.CylinderGeometry(2.5, 2.5, 2, 16);
+                const studMat = material; // Reuse material
+
+                for (let i = 0; i < widthStuds; i++) {
+                    for (let j = 0; j < depthStuds; j++) {
+                        const stud = new THREE.Mesh(studGeo, studMat);
+                        stud.position.x = (i * this.unitSize) - (width / 2) + (this.unitSize / 2);
+                        stud.position.z = (j * this.unitSize) - (depth / 2) + (this.unitSize / 2);
+                        stud.position.y = height + 1; // Sit on top
+                        stud.castShadow = !isGhost;
+                        stud.receiveShadow = !isGhost;
+                        group.add(stud);
+                    }
+                }
+                
+                return group;
+            }
+
+            updateGhostBrick() {
+                if (this.ghostBrick) {
+                    this.scene.remove(this.ghostBrick);
+                }
+                
+                const isRotated = Math.abs(this.rotationAngle) > 0.1;
+                const w = isRotated ? this.currentSize.d : this.currentSize.w;
+                const d = isRotated ? this.currentSize.w : this.currentSize.d;
+
+                this.ghostBrick = this.createBrickMesh(w, d, this.currentHeight, this.currentColor, true);
+                this.scene.add(this.ghostBrick);
+            }
+
+            getValidIntersection(intersects) {
+                for (let i = 0; i < intersects.length; i++) {
+                    if (intersects[i].object.type === 'Mesh' && intersects[i].face) {
+                        return intersects[i];
+                    }
+                }
+                return null;
+            }
+
+            /**
+             * Check if placing a brick at (x,y,z) with dims (w,d,h) collides with existing bricks
+             */
+            checkCollision(x, y, z, w, d, h) {
+                // Bounding box for the new brick
+                // x, z are center coords. y is bottom coord.
+                // Scale by unitSize (10)
+                const margin = 0.1; // Epsilon
+                const halfW = (w * this.unitSize) / 2 - margin;
+                const halfD = (d * this.unitSize) / 2 - margin;
+                
+                const minX = x - halfW;
+                const maxX = x + halfW;
+                const minZ = z - halfD;
+                const maxZ = z + halfD;
+                const minY = y + margin;
+                const maxY = y + h - margin;
+
+                for (let b of this.bricks) {
+                    const bHalfW = (b.w * this.unitSize) / 2;
+                    const bHalfD = (b.d * this.unitSize) / 2;
+                    
+                    const bMinX = b.x - bHalfW;
+                    const bMaxX = b.x + bHalfW;
+                    const bMinZ = b.z - bHalfD;
+                    const bMaxZ = b.z + bHalfD;
+                    const bMinY = b.y;
+                    const bMaxY = b.y + b.h;
+
+                    // AABB Intersection test
+                    if (minX < bMaxX && maxX > bMinX &&
+                        minY < bMaxY && maxY > bMinY &&
+                        minZ < bMaxZ && maxZ > bMinZ) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            onMouseMove(event) {
+                event.preventDefault();
+                this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+                this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+                if (this.ghostBrick) {
+                    this.raycaster.setFromCamera(this.mouse, this.camera);
+                    const intersects = this.raycaster.intersectObjects(this.objects, true);
+                    
+                    const intersect = this.getValidIntersection(intersects);
+
+                    if (intersect) {
+                        const point = intersect.point;
+                        const face = intersect.face;
+                        
+                        const isRotated = Math.abs(this.rotationAngle) > 0.1;
+                        const w = isRotated ? this.currentSize.d : this.currentSize.w;
+                        const d = isRotated ? this.currentSize.w : this.currentSize.d;
+                        const h = this.currentHeight;
+
+                        // Grid Snapping
+                        const targetPos = point.clone().add(face.normal.clone().multiplyScalar(0.1));
+                        const snap = this.unitSize;
+                        
+                        let x = Math.floor(targetPos.x / snap) * snap;
+                        if (w % 2 !== 0) x += snap / 2;
+
+                        let z = Math.floor(targetPos.z / snap) * snap;
+                        if (d % 2 !== 0) z += snap / 2;
+                        
+                        // Y Logic
+                        let y;
+                        
+                        // If normal is pointing up, we are likely stacking
+                        if (face.normal.y > 0.5) {
+                            if (intersect.object !== this.plane) {
+                                // Find the root group of the target
+                                let target = intersect.object;
+                                while(target.parent && target.parent.type !== 'Scene') {
+                                    target = target.parent;
+                                }
+                                // Place ON TOP of target (Target Y + Target Height)
+                                const targetHeight = target.userData.h || this.brickHeight; // fallback
+                                y = target.position.y + targetHeight; 
+                            } else {
+                                y = 0;
+                            }
+                        } else {
+                             // Side/Floor placement -> Snap to Plate height (4 units)
+                             // This ensures bricks and plates align on the vertical grid
+                             let baseY = point.y;
+                             if (Math.abs(baseY) < 0.01) baseY = 0;
+                             y = Math.floor(targetPos.y / this.plateHeight) * this.plateHeight; 
+                        }
+
+                        this.ghostBrick.position.set(x, y, z);
+                        this.ghostBrick.visible = !this.isShiftDown;
+
+                        // Collision Check
+                        if (this.ghostBrick.visible) {
+                            const hasCollision = this.checkCollision(x, y, z, w, d, h);
+                            if (hasCollision) {
+                                // Invalid placement visual
+                                this.ghostBrick.children[0].material.color.setHex(0xff0000);
+                                this.ghostBrick.children[0].material.opacity = 0.3;
+                                this.canPlace = false;
+                            } else {
+                                // Valid placement visual
+                                this.ghostBrick.children[0].material.color.setHex(this.currentColor);
+                                this.ghostBrick.children[0].material.opacity = 0.5;
+                                this.canPlace = true;
+                            }
+                        }
+
+                    } else {
+                        this.ghostBrick.visible = false;
+                        this.canPlace = false;
+                    }
+                }
+            }
+
+            onMouseDown(event) {
+                if (event.button !== 0) return; 
+                if (event.target.closest('.panel')) return;
+
+                this.handleInteraction();
+            }
+
+            handleInteraction() {
+                // Ensure mouse coords are up to date
+                this.raycaster.setFromCamera(this.mouse, this.camera);
+                const intersects = this.raycaster.intersectObjects(this.objects, true);
+                const intersect = this.getValidIntersection(intersects);
+
+                if (intersect) {
+                    if (this.isShiftDown) {
+                        // Delete Mode
+                        if (intersect.object !== this.plane) {
+                            let target = intersect.object;
+                            while(target.parent && target.parent.type !== 'Scene') {
+                                target = target.parent;
+                            }
+                            this.deleteBrick(target);
+                        }
+                    } else {
+                        // Place Mode
+                        if (this.ghostBrick.visible && this.canPlace) {
+                            this.placeBrick(this.ghostBrick.position.clone());
+                        }
+                    }
+                }
+            }
+
+            placeBrick(position) {
+                const isRotated = Math.abs(this.rotationAngle) > 0.1;
+                const w = isRotated ? this.currentSize.d : this.currentSize.w;
+                const d = isRotated ? this.currentSize.w : this.currentSize.d;
+                const h = this.currentHeight;
+
+                const newBrick = this.createBrickMesh(w, d, h, this.currentColor);
+                newBrick.position.copy(position);
+                
+                this.scene.add(newBrick);
+                this.objects.push(newBrick); 
+
+                this.bricks.push({
+                    x: position.x,
+                    y: position.y,
+                    z: position.z,
+                    w: w,
+                    d: d,
+                    h: h,
+                    color: this.currentColor,
+                    mesh: newBrick
+                });
+                
+                // Re-run collision check immediately so ghost turns red if mouse hasn't moved
+                this.canPlace = false;
+                if(this.ghostBrick) {
+                     this.ghostBrick.children[0].material.color.setHex(0xff0000);
+                }
+            }
+
+            deleteBrick(target) {
+                this.scene.remove(target);
+                this.objects = this.objects.filter(obj => obj !== target); 
+                this.bricks = this.bricks.filter(b => b.mesh !== target);
+            }
+
+            onKeyDown(event) {
+                if (event.key === 'Shift') {
+                    this.isShiftDown = true;
+                    document.body.style.cursor = 'alias';
+                    if(this.ghostBrick) this.ghostBrick.visible = false;
+                }
+                if (event.key.toLowerCase() === 'r') {
+                    this.rotationAngle = this.rotationAngle === 0 ? Math.PI / 2 : 0;
+                    this.updateGhostBrick();
+                }
+                if (event.code === 'Space') {
+                   this.handleInteraction();
+                }
+            }
+
+            onKeyUp(event) {
+                if (event.key === 'Shift') {
+                    this.isShiftDown = false;
+                    document.body.style.cursor = 'auto';
+                    if(this.ghostBrick) this.ghostBrick.visible = true;
+                }
+            }
+
+            onWindowResize() {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            animate() {
+                requestAnimationFrame(this.animate.bind(this));
+                this.controls.update();
+                this.renderer.render(this.scene, this.camera);
+            }
+
+            saveScene() {
+                const data = this.bricks.map(b => ({
+                    x: b.x, y: b.y, z: b.z,
+                    w: b.w, d: b.d, h: b.h,
+                    color: b.color
+                }));
+                localStorage.setItem('lego_scene', JSON.stringify(data));
+                this.showModal("Scene Saved", "Your creation has been saved.");
+            }
+
+            loadScene() {
+                const dataStr = localStorage.getItem('lego_scene');
+                if (!dataStr) {
+                    this.showModal("No Save Found", "No saved scene found.");
+                    return;
+                }
+                this.clearScene(false);
+                try {
+                    const data = JSON.parse(dataStr);
+                    data.forEach(b => {
+                        // Backwards compatibility for saves without 'h'
+                        const height = b.h || this.brickHeight; 
+                        const mesh = this.createBrickMesh(b.w, b.d, height, b.color);
+                        mesh.position.set(b.x, b.y, b.z);
+                        this.scene.add(mesh);
+                        this.objects.push(mesh);
+                        this.bricks.push({ ...b, h: height, mesh: mesh });
+                    });
+                    this.showModal("Scene Loaded", "Your creation has been restored.");
+                } catch (e) {
+                    console.error(e);
+                    this.showModal("Error", "Failed to load save file.");
+                }
+            }
+
+            clearScene(confirm = true) {
+                if (confirm && !window.confirm("Clear everything?")) return;
+                this.bricks.forEach(b => this.scene.remove(b.mesh));
+                this.bricks = [];
+                this.objects = [this.plane]; 
+            }
+
+            showModal(title, msg) {
+                document.getElementById('modal-title').innerText = title;
+                document.getElementById('modal-msg').innerText = msg;
+                document.getElementById('modal').classList.add('show');
+            }
+        }
+
+        const app = new LegoApp();
+
+    </script>
+</body>
+</html>
